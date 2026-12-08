@@ -13,6 +13,7 @@ namespace PDF2TEKLA
     {
         private readonly ObservableCollection<PdfRow> _pdfs = new ObservableCollection<PdfRow>();
         private string _outputFolder = "";
+
         public MainWindow()
         {
             InitializeComponent();
@@ -20,7 +21,9 @@ namespace PDF2TEKLA
             _outputFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "PDF2TEKLA_Output");
             OutputPathBox.Text = _outputFolder;
             WriteOcrSettings();
+            Title = "PDF2TEKLA V1.6";
         }
+
         private void AddFiles_Click(object sender, RoutedEventArgs e)
         {
             var dlg = new OpenFileDialog { Filter = "PDF files (*.pdf)|*.pdf", Multiselect = true, Title = "Select structural PDF drawings" };
@@ -30,17 +33,24 @@ namespace PDF2TEKLA
                     _pdfs.Add(new PdfRow { FilePath = f, Status = "Ready" });
             StatusText.Text = _pdfs.Count + " PDF file(s) selected.";
         }
+
         private void ChooseOutput_Click(object sender, RoutedEventArgs e)
         {
             var dlg = new System.Windows.Forms.FolderBrowserDialog { Description = "Select analysis output folder" };
-            if (dlg.ShowDialog() == System.Windows.Forms.DialogResult.OK) { _outputFolder = dlg.SelectedPath; OutputPathBox.Text = _outputFolder; }
+            if (dlg.ShowDialog() == System.Windows.Forms.DialogResult.OK)
+            {
+                _outputFolder = dlg.SelectedPath;
+                OutputPathBox.Text = _outputFolder;
+            }
         }
+
         private void Remove_Click(object sender, RoutedEventArgs e)
         {
             var selected = PdfGrid.SelectedItems.Cast<PdfRow>().ToList();
             foreach (var row in selected) _pdfs.Remove(row);
             StatusText.Text = selected.Count + " file(s) removed.";
         }
+
         private void Analyze_Click(object sender, RoutedEventArgs e)
         {
             if (_pdfs.Count == 0) { MessageBox.Show("Please add one or more PDF files."); return; }
@@ -61,19 +71,24 @@ namespace PDF2TEKLA
                     }
                     catch (Exception ex) { item.Status = "Error: " + ex.Message; }
                 }
-                var csv = Path.Combine(_outputFolder, "PDF2TEKLA_Extraction_Report.csv");
-                PdfAnalyzer.WriteCsv(csv, all);
+
+                PdfAnalyzer.WriteReports(_outputFolder, all);
                 File.WriteAllText(Path.Combine(_outputFolder, "PDF2TEKLA_Extraction_Report.txt"), BuildSummary(all), Encoding.UTF8);
                 PdfGrid.Items.Refresh();
                 StatusText.Text = "Analysis complete. " + all.Count + " page(s) reported.";
-                MessageBox.Show("Analysis completed.\n\nReport: " + csv + "\n\nPages with little/no text are marked as OCR candidates. No member geometry or Tekla model has been created.", "PDF2TEKLA V1.5");
+                MessageBox.Show(
+                    "Analysis completed.\n\nOutput folder: " + _outputFolder +
+                    "\n\nSeparate CSV files were created for grids, levels, dimensions and profiles." +
+                    "\n\nScanned pages are only flagged as OCR candidates. No member geometry or Tekla model has been created.",
+                    "PDF2TEKLA V1.6");
             }
             catch (Exception ex) { MessageBox.Show(ex.ToString(), "Analysis error"); }
         }
+
         private string BuildSummary(System.Collections.Generic.List<PageRecord> rows)
         {
             var sb = new StringBuilder();
-            sb.AppendLine("PDF2TEKLA V1.5 - Extraction Summary");
+            sb.AppendLine("PDF2TEKLA V1.6 - Extraction Summary");
             sb.AppendLine("Generated: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm"));
             sb.AppendLine("Pages analyzed: " + rows.Count);
             sb.AppendLine("Pages with embedded text: " + rows.Count(x => x.TextStatus == "Embedded text found"));
@@ -82,24 +97,29 @@ namespace PDF2TEKLA
             foreach (var group in rows.GroupBy(x => x.File))
             {
                 sb.AppendLine(group.Key);
-                foreach (var r in group) sb.AppendLine("  Page " + r.Page + ": " + r.Classification + " | " + r.TextStatus);
+                foreach (var r in group)
+                    sb.AppendLine(" Page " + r.Page + ": " + r.Classification + " | " + r.TextStatus +
+                        " | Profiles: " + (String.IsNullOrWhiteSpace(r.Profiles) ? "None detected" : r.Profiles));
                 sb.AppendLine();
             }
-            sb.AppendLine("IMPORTANT: Text matches are candidate values only. Always verify against original drawings. This release does not derive reliable member coordinates, connectivity, or section geometry and does not create a Tekla model.");
+            sb.AppendLine("IMPORTANT: All extracted values are candidates only. Text matching does not establish drawing geometry, member coordinates, connectivity, orientation, or connection design. Verify every result against the original drawing. No Tekla model is created.");
             return sb.ToString();
         }
+
         private void OpenOutput_Click(object sender, RoutedEventArgs e)
         {
             Directory.CreateDirectory(_outputFolder);
             Process.Start(new ProcessStartInfo("explorer.exe", _outputFolder) { UseShellExecute = true });
         }
+
         private void WriteOcrSettings()
         {
             string p = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PDF2TEKLA");
             Directory.CreateDirectory(p);
             string f = Path.Combine(p, "ocr-tools.txt");
             if (!File.Exists(f))
-                File.WriteAllText(f, "OCR tool configuration (optional)\r\nPoppler pdftoppm.exe path=\r\nTesseract tesseract.exe path=\r\nLanguage=eng\r\n\r\nInstall these tools separately and enter full executable paths. V1.5 detects OCR candidate pages but does not bundle or automatically execute third-party OCR tools.");
+                File.WriteAllText(f,
+                    "OCR tool configuration (optional)\r\nPoppler pdftoppm.exe path=\r\nTesseract tesseract.exe path=\r\nLanguage=eng\r\n\r\nV1.6 still detects likely scanned pages but does not execute OCR. Third-party tools must be installed/configured separately; OCR integration is a later stage.");
         }
     }
 }
