@@ -30,4 +30,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: PDF2TEKLA-V1.5-Windows
-          path: PDF2TEKLA/bin/Release/
+          path: bin/Release/
