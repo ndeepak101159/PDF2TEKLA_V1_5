@@ -1,0 +1,33 @@
+name: Build PDF2TEKLA V1.5
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Setup NuGet
+        uses: NuGet/setup-nuget@v2
+
+      - name: Restore NuGet packages
+        run: nuget restore PDF2TEKLA.sln
+
+      - name: Build application
+        run: msbuild PDF2TEKLA.sln /p:Configuration=Release /p:Platform="Any CPU"
+
+      - name: Upload application
+        uses: actions/upload-artifact@v4
+        with:
+          name: PDF2TEKLA-V1.5-Windows
+          path: PDF2TEKLA/bin/Release/
